@@ -1,7 +1,7 @@
 // HookPulse — Silent Webhook, Cron Heartbeat & Stale-Data Canary Monitor
 // Single-file ES module compatible with Cloudflare Workers & Node.js 22 (zero deps)
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const MAX_MONITORS = 500;
 const MAX_EVENTS_PER_MONITOR = 50;
 
@@ -72,9 +72,21 @@ export function isPublicTargetUrl(rawUrl) {
       return { ok: false, reason: "Private/metadata IPv4 blocked (SSRF guard)" };
     }
   }
-  // IPv6 ULA/link-local
-  if (host.includes(":") && (host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80"))) {
-    return { ok: false, reason: "Private IPv6 blocked (SSRF guard)" };
+  // Block IPv6-mapped IPv4 (::ffff:127.0.0.1 / ::ffff:7f00:1) & ULA/link-local
+  if (host.includes(":")) {
+    if (
+      host.startsWith("fc") ||
+      host.startsWith("fd") ||
+      host.startsWith("fe80") ||
+      host.includes("::ffff:") ||
+      host === "::"
+    ) {
+      return { ok: false, reason: "Private/mapped IPv6 blocked (SSRF guard)" };
+    }
+  }
+  // Block single-integer / hex / octal IP representations (e.g. 2130706433, 0x7f000001, 0177.0.0.1)
+  if (/^(0x[0-9a-f]+|\d+)$/i.test(host) || /^0\d+\./.test(host)) {
+    return { ok: false, reason: "Ambiguous numeric IP blocked (SSRF guard)" };
   }
   return { ok: true, isDemo: false, url: parsed.toString() };
 }
@@ -417,6 +429,7 @@ async function runWebhookProbe(body) {
         method: "POST",
         headers,
         body: samplePayload,
+        redirect: "manual",
         signal: controller.signal,
       });
       const latency = Date.now() - t0;

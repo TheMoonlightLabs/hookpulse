@@ -1,0 +1,31 @@
+name: HookPulse CI
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - "README.md"
+      - "SKILL.md"
+  pull_request:
+    branches: [master]
+
+concurrency:
+  group: hookpulse-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run HookPulse unit & CLI tests
+        run: node --test tests/hookpulse.test.mjs
+      - name: Smoke-test HookPulse CLI probe
+        run: node bin/hookpulse.mjs probe demo://healthy --provider stripe --secret whsec_ci

@@ -1,7 +1,7 @@
 // HookPulse — Silent Webhook, Cron Heartbeat & Stale-Data Canary Monitor
 // Single-file ES module compatible with Cloudflare Workers & Node.js 22 (zero deps)
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 const MAX_MONITORS = 500;
 const MAX_EVENTS_PER_MONITOR = 50;
 
@@ -434,6 +434,7 @@ async function runWebhookProbe(body) {
       });
       const latency = Date.now() - t0;
       clearTimeout(timer);
+      try { await res.body?.cancel?.(); } catch {}
       return { ok: res.ok, status: res.status, latency_ms: latency, timedOut: false };
     } catch (err) {
       const latency = Date.now() - t0;

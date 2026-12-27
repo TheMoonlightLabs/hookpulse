@@ -1,0 +1,26 @@
+{
+  "version": "1.0",
+  "service": "HookPulse",
+  "artifact_id": "art-16",
+  "pricing_model": "freemium",
+  "free_tier": {
+    "web_ui": "https://themoonlightlabs.github.io/hookpulse/ (100% client-side, zero-upload)",
+    "cli": "node bin/hookpulse.mjs (zero-dependency Node 22 CI/CD evaluator)"
+  },
+  "paid_tiers": [
+    {
+      "endpoint": "POST /api/evaluate",
+      "protocol": "x402",
+      "network": "base",
+      "asset": "USDC",
+      "price_usd": "0.001",
+      "description": "Hosted Cloudflare Worker canary evaluation & webhook alerting"
+    },
+    {
+      "provider": "stripe",
+      "tier": "Team",
+      "price_usd_monthly": 29,
+      "quota": "50,000 hosted evaluations/mo"
+    }
+  ]
+}

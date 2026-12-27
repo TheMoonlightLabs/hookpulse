@@ -1,0 +1,30 @@
+{
+  "version": "1.0",
+  "service": "HookPulse",
+  "artifact_id": "art-16",
+  "pricing_model": "freemium",
+  "free_tier": {
+    "cli": "bin/hookpulse.mjs (unlimited local Node 22 execution)",
+    "web_ui": "https://themoonlightlabs.github.io/hookpulse/ (zero-login client-side simulator)"
+  },
+  "paid_endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/evaluate",
+      "protocol": "x402",
+      "network": "base",
+      "asset": "USDC",
+      "price_usd": "0.001",
+      "unit": "call",
+      "description": "Hosted stateless webhook, cron heartbeat & stale-data canary evaluation with SSRF guards"
+    }
+  ],
+  "subscriptions": [
+    {
+      "provider": "stripe",
+      "tier": "Team",
+      "price_usd_monthly": 29,
+      "quota": "100000 events/month"
+    }
+  ]
+}

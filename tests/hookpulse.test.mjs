@@ -133,6 +133,10 @@ test("SSRF guard blocks private/loopback/metadata targets", () => {
     "http://10.0.0.1/internal",
     "http://192.168.1.5/hook",
     "http://[::1]:3000/hook",
+    "http://[::ffff:127.0.0.1]/hook",
+    "http://2130706433/hook",
+    "http://0x7f000001/hook",
+    "http://0177.0.0.1/hook",
     "http://service.internal/hook",
     "ftp://example.com/file",
   ];

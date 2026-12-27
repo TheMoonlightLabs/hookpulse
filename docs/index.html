@@ -84,7 +84,7 @@
 <body>
   <header>
     <div>
-      <div class="brand"><span class="dot"></span> HookPulse <span class="sub">v0.1.0</span></div>
+      <div class="brand"><span class="dot"></span> HookPulse <span class="sub">v0.2.0</span></div>
       <div class="sub">Zero-login Silent Webhook, Cron Heartbeat &amp; Stale-Data Canary Monitor</div>
     </div>
     <div class="row">
@@ -170,6 +170,14 @@ node --test hookpulse/tests/hookpulse.test.mjs</pre>
 
   <script>
     const now = () => Date.now();
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
     let monitors = [
       {
         id: "demo-stripe-webhook",
@@ -247,14 +255,14 @@ node --test hookpulse/tests/hookpulse.test.mjs</pre>
       document.getElementById("monitorsList").innerHTML = evaluated.map(({ m, e }) => `
         <div class="card">
           <div class="row">
-            <div><strong>${m.name}</strong> <span class="sub">(${m.kind} · ${m.interval_s}s)</span></div>
-            <span class="badge b-${e.state}">${e.state.replace("_", " ")}</span>
+            <div><strong>${esc(m.name)}</strong> <span class="sub">(${esc(m.kind)} · ${Number(m.interval_s)}s)</span></div>
+            <span class="badge b-${esc(e.state)}">${esc(e.state.replace("_", " "))}</span>
           </div>
-          <div class="meta">${e.reason} · Pings: ${m.pings.length} · Consecutive same hash: ${e.same}/${m.stale_threshold}</div>
+          <div class="meta">${esc(e.reason)} · Pings: ${m.pings.length} · Consecutive same hash: ${e.same}/${m.stale_threshold}</div>
           <div class="actions">
-            <button onclick="sendPing('${m.id}', 'ok', 'fresh_' + Math.random().toString(16).slice(2,6))">Send Fresh Ping</button>
-            <button onclick="sendPing('${m.id}', 'ok', 'sha256:cached_99f1')">Send Stale Ping</button>
-            <button onclick="sendPing('${m.id}', 'fail', '')">Simulate Failure</button>
+            <button onclick="sendPing('${esc(m.id)}', 'ok', 'fresh_' + Math.random().toString(16).slice(2,6))">Send Fresh Ping</button>
+            <button onclick="sendPing('${esc(m.id)}', 'ok', 'sha256:cached_99f1')">Send Stale Ping</button>
+            <button onclick="sendPing('${esc(m.id)}', 'fail', '')">Simulate Failure</button>
           </div>
         </div>
       `).join("");
@@ -323,12 +331,12 @@ node --test hookpulse/tests/hookpulse.test.mjs</pre>
       document.getElementById("probeOutput").innerHTML = `
         <div class="card">
           <div class="row">
-            <strong>Probe Result: ${url}</strong>
-            <span class="badge ${badgeClass}">${verdict} (HTTP ${status} · ${latency}ms)</span>
+            <strong>Probe Result: ${esc(url)}</strong>
+            <span class="badge ${badgeClass}">${esc(verdict)} (HTTP ${Number(status)} · ${Number(latency)}ms)</span>
           </div>
-          <div class="meta">Event ID: <code>${eventId}</code> · Provider: <code>${provider}</code> · Idempotency replay: ${idem ? "enabled" : "off"}</div>
-          <div class="meta" style="margin-top:8px;">Signature Header: <code>${sig}</code></div>
-          <div class="meta" style="margin-top:8px;color:var(--text);"><strong>Recommendation:</strong> ${rec}</div>
+          <div class="meta">Event ID: <code>${esc(eventId)}</code> · Provider: <code>${esc(provider)}</code> · Idempotency replay: ${idem ? "enabled" : "off"}</div>
+          <div class="meta" style="margin-top:8px;">Signature Header: <code>${esc(sig)}</code></div>
+          <div class="meta" style="margin-top:8px;color:var(--text);"><strong>Recommendation:</strong> ${esc(rec)}</div>
         </div>
       `;
     }

@@ -169,3 +169,26 @@ test("POST /api/probe handles demo targets and generates valid HMAC-SHA256 signa
   const hex = await computeHmacSha256Hex("secret", "hello");
   assert.equal(hex.length, 64);
 });
+
+test("CLI bin/hookpulse.mjs probe exits 0 on demo://healthy and 1 on demo://silent-500", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { fileURLToPath } = await import("node:url");
+  const path = await import("node:path");
+  const cliPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bin/hookpulse.mjs");
+
+  const okOut = execFileSync(process.execPath, [cliPath, "probe", "demo://healthy", "--provider", "stripe", "--secret", "whsec_1"], {
+    encoding: "utf8",
+  });
+  assert.equal(JSON.parse(okOut).verdict, "PASS");
+
+  let exitCode = 0;
+  let failOut = "";
+  try {
+    execFileSync(process.execPath, [cliPath, "probe", "demo://silent-500"], { encoding: "utf8" });
+  } catch (err) {
+    exitCode = err.status;
+    failOut = err.stdout;
+  }
+  assert.equal(exitCode, 1);
+  assert.equal(JSON.parse(failOut).verdict, "SILENT_FAIL");
+});

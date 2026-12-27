@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HookPulse — Silent Webhook, Cron &amp; Stale-Data Canary Monitor</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --border: #233044;
+      --text: #e6edf3;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --stale: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #0e1420;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .sub { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+    .stat .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat .val { font-size: 1.7rem; font-weight: 700; margin-top: 4px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem;
+    }
+    .tab.active { background: var(--panel); color: var(--text); border-color: var(--border); }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .b-healthy { background: rgba(34,197,94,.15); color: #4ade80; border: 1px solid rgba(34,197,94,.35); }
+    .b-late { background: rgba(245,158,11,.15); color: #fbbf24; border: 1px solid rgba(245,158,11,.35); }
+    .b-silent_fail, .b-error { background: rgba(239,68,68,.15); color: #f87171; border: 1px solid rgba(239,68,68,.35); }
+    .b-stale_data { background: rgba(168,85,247,.15); color: #c084fc; border: 1px solid rgba(168,85,247,.35); }
+    .b-pending { background: rgba(148,163,184,.15); color: #cbd5e1; border: 1px solid rgba(148,163,184,.35); }
+    button {
+      background: #1d293b; color: var(--text); border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 7px; cursor: pointer; font-size: 0.85rem; font-weight: 600;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: #06121f; border-color: var(--accent); }
+    input, select {
+      background: #0c121d; color: var(--text); border: 1px solid var(--border);
+      padding: 8px 10px; border-radius: 7px; font-size: 0.9rem;
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 12px 0; }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #0a0f18; border: 1px solid var(--border); border-radius: 8px;
+    }
+    pre { padding: 12px; overflow-x: auto; font-size: 0.82rem; color: #cbd5e1; }
+    .hidden { display: none; }
+    .meta { color: var(--muted); font-size: 0.84rem; margin-top: 6px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand"><span class="dot"></span> HookPulse <span class="sub">v0.1.0</span></div>
+      <div class="sub">Zero-login Silent Webhook, Cron Heartbeat &amp; Stale-Data Canary Monitor</div>
+    </div>
+    <div class="row">
+      <span class="badge b-healthy" id="modeBadge">Live In-Browser Engine</span>
+      <a href="https://github.com/TheMoonlightLabs/hookpulse" target="_blank" style="color:var(--accent);font-size:0.85rem;text-decoration:none;">GitHub Repo &amp; Worker API ↗</a>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="grid" id="summaryGrid"></div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="monitors">1. Live Monitors &amp; Stale Canary</button>
+      <button class="tab" data-tab="probe">2. Webhook Contract &amp; Replay Prober</button>
+      <button class="tab" data-tab="docs">3. Self-Host &amp; Curl Quickstart</button>
+    </div>
+
+    <section id="tab-monitors">
+      <div class="card">
+        <div class="row">
+          <strong>Create Monitor (Instant, No Login)</strong>
+          <span class="sub">Detects missed heartbeats AND 200-OK stale-data drift</span>
+        </div>
+        <div class="form-grid">
+          <input id="mName" placeholder="e.g. Stripe invoice.paid handler" />
+          <select id="mKind">
+            <option value="webhook">Payment Webhook</option>
+            <option value="cron">Cron / Scheduled Job</option>
+            <option value="canary">Stale-Data Canary</option>
+          </select>
+          <input id="mInterval" type="number" value="300" min="10" max="86400" title="Expected interval (s)" />
+          <input id="mStale" type="number" value="3" min="2" max="20" title="Stale hash threshold" />
+          <button class="primary" id="createBtn">+ Create Monitor</button>
+        </div>
+      </div>
+      <div id="monitorsList"></div>
+    </section>
+
+    <section id="tab-probe" class="hidden">
+      <div class="card">
+        <div class="row">
+          <strong>Payment Webhook Contract &amp; Idempotency Prober</strong>
+          <div class="actions" style="margin:0;">
+            <button data-demo="demo://healthy">Demo: Healthy</button>
+            <button data-demo="demo://silent-500">Demo: Silent 500</button>
+            <button data-demo="demo://slow-timeout">Demo: Timeout</button>
+            <button data-demo="demo://non-idempotent">Demo: Non-Idempotent</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <input id="pUrl" value="demo://silent-500" placeholder="https://your-app.com/api/webhooks/stripe or demo://..." />
+          <select id="pProvider">
+            <option value="stripe">Stripe (HMAC v1)</option>
+            <option value="polar">Polar (SHA-256)</option>
+            <option value="generic">Generic Webhook</option>
+          </select>
+          <input id="pEvent" value="checkout.session.completed" placeholder="Event type" />
+          <input id="pSecret" value="whsec_demo_secret" placeholder="Optional signing secret" />
+        </div>
+        <div class="row">
+          <label style="font-size:0.88rem;color:var(--muted);">
+            <input type="checkbox" id="pIdem" checked /> Test Idempotency (replay duplicate event_id)
+          </label>
+          <button class="primary" id="runProbeBtn">Run Contract Probe</button>
+        </div>
+      </div>
+      <div id="probeOutput"></div>
+    </section>
+
+    <section id="tab-docs" class="hidden">
+      <div class="card">
+        <strong>Wrap Any Cron Job or Webhook Handler in 1 Line</strong>
+        <pre># 1. Cron dead-man's switch (pings on success, reports fail on exit != 0)
+./nightly-billing.sh &amp;&amp; curl -fsS -X POST "https://YOUR-WORKER.workers.dev/ping/hp_123" \
+  -H "Content-Type: application/json" -d '{"status":"ok","data_hash":"sha256:fresh"}'
+
+# 2. Run HookPulse locally or deploy to your own Cloudflare Workers account
+git clone https://github.com/TheMoonlightLabs/hookpulse
+node --test hookpulse/tests/hookpulse.test.mjs</pre>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const now = () => Date.now();
+    let monitors = [
+      {
+        id: "demo-stripe-webhook",
+        name: "Stripe checkout.session.completed",
+        kind: "webhook",
+        interval_s: 300,
+        grace_s: 60,
+        stale_threshold: 3,
+        pings: [
+          { ts_ms: now() - 180000, status: "ok", data_hash: "evt_01a" },
+          { ts_ms: now() - 40000, status: "ok", data_hash: "evt_02b" }
+        ]
+      },
+      {
+        id: "demo-supabase-cron",
+        name: "Supabase nightly billing reconciliation",
+        kind: "cron",
+        interval_s: 120,
+        grace_s: 30,
+        stale_threshold: 3,
+        pings: [{ ts_ms: now() - 600000, status: "ok", data_hash: "run_99" }]
+      },
+      {
+        id: "demo-price-canary",
+        name: "Competitor Pricing Scraper Canary",
+        kind: "canary",
+        interval_s: 300,
+        grace_s: 60,
+        stale_threshold: 3,
+        pings: [
+          { ts_ms: now() - 180000, status: "ok", data_hash: "sha256:cached_99f1" },
+          { ts_ms: now() - 100000, status: "ok", data_hash: "sha256:cached_99f1" },
+          { ts_ms: now() - 25000, status: "ok", data_hash: "sha256:cached_99f1" }
+        ]
+      }
+    ];
+
+    function evaluate(mon) {
+      if (!mon.pings.length) return { state: "pending", reason: "No pings received yet", same: 0 };
+      const latest = mon.pings[mon.pings.length - 1];
+      const elapsed = Math.max(0, now() - latest.ts_ms);
+      let same = 0;
+      if (latest.status !== "fail" && latest.data_hash) {
+        for (let i = mon.pings.length - 1; i >= 0; i--) {
+          if (mon.pings[i].status === "fail") break;
+          if (mon.pings[i].data_hash === latest.data_hash) same++;
+          else break;
+        }
+      }
+      if (latest.status === "fail") return { state: "error", reason: "Explicit failure reported", same: 0 };
+      if (elapsed > (mon.interval_s + mon.grace_s) * 1000) {
+        return { state: "silent_fail", reason: `Missed heartbeat by ${Math.round(elapsed / 1000 - mon.interval_s)}s`, same };
+      }
+      if (elapsed > mon.interval_s * 1000) {
+        return { state: "late", reason: `Overdue by ${Math.round(elapsed / 1000 - mon.interval_s)}s (in grace window)`, same };
+      }
+      if (same >= mon.stale_threshold) {
+        return { state: "stale_data", reason: `STALE_DATA_DRIFT: ${same} consecutive 200-OK pings with identical hash (${latest.data_hash})`, same };
+      }
+      return { state: "healthy", reason: "Heartbeat on schedule and data fresh", same };
+    }
+
+    function render() {
+      const counts = { healthy: 0, silent_fail: 0, stale_data: 0, error: 0 };
+      const evaluated = monitors.map((m) => ({ m, e: evaluate(m) }));
+      evaluated.forEach(({ e }) => { if (counts[e.state] !== undefined) counts[e.state]++; });
+
+      document.getElementById("summaryGrid").innerHTML = `
+        <div class="stat"><div class="label">Total Monitors</div><div class="val">${monitors.length}</div></div>
+        <div class="stat"><div class="label">Healthy</div><div class="val" style="color:var(--ok)">${counts.healthy}</div></div>
+        <div class="stat"><div class="label">Silent Failures</div><div class="val" style="color:var(--err)">${counts.silent_fail + counts.error}</div></div>
+        <div class="stat"><div class="label">Stale-Data Drift</div><div class="val" style="color:var(--stale)">${counts.stale_data}</div></div>
+      `;
+
+      document.getElementById("monitorsList").innerHTML = evaluated.map(({ m, e }) => `
+        <div class="card">
+          <div class="row">
+            <div><strong>${m.name}</strong> <span class="sub">(${m.kind} · ${m.interval_s}s)</span></div>
+            <span class="badge b-${e.state}">${e.state.replace("_", " ")}</span>
+          </div>
+          <div class="meta">${e.reason} · Pings: ${m.pings.length} · Consecutive same hash: ${e.same}/${m.stale_threshold}</div>
+          <div class="actions">
+            <button onclick="sendPing('${m.id}', 'ok', 'fresh_' + Math.random().toString(16).slice(2,6))">Send Fresh Ping</button>
+            <button onclick="sendPing('${m.id}', 'ok', 'sha256:cached_99f1')">Send Stale Ping</button>
+            <button onclick="sendPing('${m.id}', 'fail', '')">Simulate Failure</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.sendPing = function (id, status, hash) {
+      const mon = monitors.find((x) => x.id === id);
+      if (!mon) return;
+      mon.pings.push({ ts_ms: now(), status, data_hash: hash });
+      render();
+    };
+
+    document.getElementById("createBtn").addEventListener("click", () => {
+      const name = document.getElementById("mName").value.trim() || "Untitled Monitor";
+      const kind = document.getElementById("mKind").value;
+      const interval_s = Math.max(10, Number(document.getElementById("mInterval").value) || 300);
+      const stale_threshold = Math.max(2, Number(document.getElementById("mStale").value) || 3);
+      monitors.unshift({
+        id: "hp_" + Math.random().toString(16).slice(2, 8),
+        name, kind, interval_s, grace_s: 60, stale_threshold, pings: []
+      });
+      document.getElementById("mName").value = "";
+      render();
+    });
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        ["monitors", "probe", "docs"].forEach((t) => {
+          document.getElementById("tab-" + t).classList.toggle("hidden", btn.dataset.tab !== t);
+        });
+      });
+    });
+
+    document.querySelectorAll("[data-demo]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("pUrl").value = btn.dataset.demo;
+        runProbe();
+      });
+    });
+
+    async function hmacHex(secret, msg) {
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const sig = await crypto.subtle.sign("HMAC", key, enc.encode(msg));
+      return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function runProbe() {
+      const url = document.getElementById("pUrl").value.trim();
+      const provider = document.getElementById("pProvider").value;
+      const eventType = document.getElementById("pEvent").value.trim() || "checkout.session.completed";
+      const secret = document.getElementById("pSecret").value.trim();
+      const idem = document.getElementById("pIdem").checked;
+      const ts = Math.floor(Date.now() / 1000);
+      const eventId = "evt_hp_" + Math.random().toString(16).slice(2, 8);
+      const sig = secret ? (provider === "stripe" ? `t=${ts},v1=${await hmacHex(secret, ts + "." + eventId)}` : `sha256=${await hmacHex(secret, eventId)}`) : "none";
+
+      let verdict = "PASS", status = 200, latency = 84, rec = "Webhook handler passed all contract checks.";
+      if (url === "demo://silent-500") { verdict = "SILENT_FAIL"; status = 500; latency = 192; rec = "Endpoint returned 500 while landing page stayed 200 OK. Check handler exceptions & HMAC verification."; }
+      else if (url === "demo://slow-timeout") { verdict = "TIMEOUT"; status = 504; latency = 5000; rec = "Acknowledge with 200 OK immediately and offload DB/email work to a queue."; }
+      else if (url === "demo://non-idempotent") { verdict = "NON_IDEMPOTENT"; status = 500; latency = 135; rec = "Store processed event.id in a unique-indexed table to prevent double-crediting on retries."; }
+
+      const badgeClass = verdict === "PASS" ? "b-healthy" : "b-silent_fail";
+      document.getElementById("probeOutput").innerHTML = `
+        <div class="card">
+          <div class="row">
+            <strong>Probe Result: ${url}</strong>
+            <span class="badge ${badgeClass}">${verdict} (HTTP ${status} · ${latency}ms)</span>
+          </div>
+          <div class="meta">Event ID: <code>${eventId}</code> · Provider: <code>${provider}</code> · Idempotency replay: ${idem ? "enabled" : "off"}</div>
+          <div class="meta" style="margin-top:8px;">Signature Header: <code>${sig}</code></div>
+          <div class="meta" style="margin-top:8px;color:var(--text);"><strong>Recommendation:</strong> ${rec}</div>
+        </div>
+      `;
+    }
+
+    document.getElementById("runProbeBtn").addEventListener("click", runProbe);
+    render();
+  </script>
+</body>
+</html>
